@@ -1,43 +1,65 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import ReactMarkdown from "react-markdown";
 import "./App.css";
 
 function App() {
-  const [messages, setMessages] = useState([]);
+  const [messages, setMessages] = useState([
+    { sender: "bot", text: "👋 Hi! Ask me for any recipe 🍳" }
+  ]);
   const [input, setInput] = useState("");
+  const [loading, setLoading] = useState(false);
+  const chatEndRef = useRef(null);
+
+  useEffect(() => {
+    chatEndRef.current?.scrollIntoView({ behavior: "smooth" });
+  }, [messages, loading]);
 
   const sendMessage = async () => {
-    if (!input) return;
+    if (!input.trim()) return;
 
-    const userMsg = { sender: "user", text: input };
-    setMessages(prev => [...prev, userMsg]);
+    setMessages(prev => [...prev, { sender: "user", text: input }]);
     setInput("");
+    setLoading(true);
 
     try {
       const res = await fetch("http://localhost:5000/chat", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ message: input })
+        body: JSON.stringify({ message: input }),
       });
+
       const data = await res.json();
-      const botMsg = { sender: "bot", text: data.reply };
-      setMessages(prev => [...prev, botMsg]);
-    } catch (err) {
-      const botMsg = { sender: "bot", text: "Error connecting to backend." };
-      setMessages(prev => [...prev, botMsg]);
+
+      setMessages(prev => [
+        ...prev,
+        { sender: "bot", text: data.reply }
+      ]);
+    } catch {
+      setMessages(prev => [
+        ...prev,
+        { sender: "bot", text: "⚠️ Server error" }
+      ]);
     }
+
+    setLoading(false);
   };
 
   return (
-    <div className="App">
-      <h1>Cooking AI Chatbot</h1>
-      <div className="chat-window">
+    <div className="chat-container">
+      <header className="chat-header">🍳 Recipe AI</header>
+
+      <div className="chat-body">
         {messages.map((msg, i) => (
-          <div key={i} className={msg.sender}>
-            {msg.text}
+          <div key={i} className={`bubble ${msg.sender}`}>
+            <ReactMarkdown>{msg.text}</ReactMarkdown>
           </div>
         ))}
+
+        {loading && <div className="bubble bot">Typing...</div>}
+        <div ref={chatEndRef} />
       </div>
-      <div className="input-area">
+
+      <div className="chat-input">
         <input
           value={input}
           onChange={e => setInput(e.target.value)}
